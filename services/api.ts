@@ -1,9 +1,32 @@
 import { useAuthStore } from "@/stores/auth.store";
-import { CreatePaypalOrderData, SignInData, SignUpData, SendSupportData, PaypalOrderResponse, UpdateUserData, ChangePasswordData, UploadAvatarResponse, PaymentHistory, Notification, Favorite, PricingPlansResponse, Movie, Genre, PlaybackLinkDTO, Rating, WatchHistory } from "@/types/api";
 import axios from "axios";
+import {
+  CreatePaypalOrderData,
+  SignInData,
+  SignUpData,
+  SendSupportData,
+  PaypalOrderResponse,
+  UpdateUserData,
+  ChangePasswordData,
+  UploadAvatarResponse,
+  PaymentHistory,
+  Notification,
+  Favorite,
+  PricingPlansResponse,
+  Movie,
+  Genre,
+  PlaybackLinkDTO,
+  Rating,
+  WatchHistory,
+  MovieDTO,
+  SearchMoviesDTO,
+  PagedMovieResponse,
+} from "@/types/api";
+import { mapMovieFromBE, mapUserFromBE } from "@/lib/mappers";
 
+/* ---------- AXIOS INSTANCE ---------- */
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080",
+  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api",
   headers: {
     "Content-Type": "application/json",
   },
@@ -17,36 +40,51 @@ api.interceptors.request.use(
     }
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
+/* ---------- AUTH ---------- */
 export const signIn = async (data: SignInData) => {
-  const response = await api.post("/api/auth/login", data);
+  const response = await api.post("/auth/login", data);
   return response.data;
 };
 
 export const signUp = async (data: SignUpData) => {
-  const response = await api.post("/api/auth/register", data);
+  const response = await api.post("/auth/register", data);
   return response.data;
 };
 
 export const forgotPassword = async (email: string) => {
-  const response = await api.post("/api/auth/forgot-password", { email });
+  const response = await api.post("/auth/forgot-password", { email });
   return response.data;
 };
 
 export const resetPassword = async (data: any) => {
-  const response = await api.post("/api/auth/reset-password", data);
+  const response = await api.post("/auth/reset-password", data);
   return response.data;
 };
 
+export const getCurrentUser = async () => {
+  const response = await api.get("/auth/me");
+  return mapUserFromBE(response.data);
+};
+
+export const updateProfile = async (data: UpdateUserData): Promise<UpdateUserData> => {
+  const response = await api.put("/auth/update-profile", data);
+  return response.data;
+};
+
+export const changePassword = async (data: ChangePasswordData): Promise<ChangePasswordData> => {
+  const response = await api.put("/user/change-password", data);
+  return response.data;
+};
+
+/* ---------- SUPPORT ---------- */
 export const sendSupport = async (data: SendSupportData) => {
   const authState = useAuthStore.getState();
   const userId = authState.user?.userID;
 
-  const response = await api.post("/api/supports/send", {
+  const response = await api.post("/supports/send", {
     ...data,
     userId: userId ? userId.toString() : null,
   });
@@ -54,76 +92,34 @@ export const sendSupport = async (data: SendSupportData) => {
   return response.data;
 };
 
-export const getCurrentUser = async () => {
-  const response = await api.get("/api/auth/me");
-  return response.data;
-};
-
-export const createPaypalOrder = async (data: CreatePaypalOrderData): Promise<PaypalOrderResponse> => {
-  try {
-    const response = await api.post("/api/paypal/create-order", data);
-    
-    if (typeof response.data === 'string') {
-      return {
-        orderId: 'temp-order-id',
-        approvalUrl: response.data,
-        status: 'created'
-      };
-    }
-    
-    return response.data;
-  } catch (error) {
-    const err: any = error;
-    throw error;
-  }
-};
-
-export const updateProfile = async (data: UpdateUserData): Promise<UpdateUserData> => {
-  const response = await api.put("/api/auth/update-profile", data);
-  return response.data;
-};
-
-export const changePassword = async (data: ChangePasswordData): Promise<ChangePasswordData> => {
-  const response = await api.put("/api/user/change-password", data);
-  return response.data;
-};
-
 export const getSupportsByUser = async (userId: number) => {
-  const response = await api.get(`/api/supports/user/${userId}`);
+  const response = await api.get(`/supports/user/${userId}`);
   return response.data;
 };
 
-export const uploadAvatar = async (file: File): Promise<UploadAvatarResponse> => {
-  try {
-    const formData = new FormData();
-    formData.append("avatar", file);
-    
-    const uploadApi = axios.create({
-      baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080",
-    });
-    
-    const authState = useAuthStore.getState();
-    if (authState.accessToken) {
-      uploadApi.defaults.headers.Authorization = `Bearer ${authState.accessToken}`;
-    }
-    
-    const response = await uploadApi.put("/api/auth/upload-avatar", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
-    
-    return response.data;
-  } catch (error) {
-    throw new Error(error instanceof Error ? error.message : "Upload avatar failed");
+/* ---------- PAYPAL / PAYMENTS ---------- */
+export const createPaypalOrder = async (
+  data: CreatePaypalOrderData
+): Promise<PaypalOrderResponse> => {
+  const response = await api.post("/paypal/create-order", data);
+
+  if (typeof response.data === "string") {
+    return {
+      orderId: "temp-order-id",
+      approvalUrl: response.data,
+      status: "created",
+    };
   }
+
+  return response.data;
 };
 
 export const getPaymentsByUser = async (): Promise<PaymentHistory[]> => {
-  const response = await api.get(`/api/payments/me`);
+  const response = await api.get(`/payments/me`);
   return response.data;
 };
 
+/* ---------- NOTIFICATIONS ---------- */
 export const getNotifications = async (userId: number): Promise<Notification[]> => {
   const response = await api.get(`/notifications/${userId}`);
   return response.data;
@@ -134,6 +130,7 @@ export const markNotificationAsRead = async (notificationId: number) => {
   return response.data;
 };
 
+/* ---------- FAVORITES ---------- */
 export const addFavorite = async (movieId: number, userId: number) => {
   const response = await api.post(`/favorites`, { movieId, userId });
   return response.data;
@@ -149,63 +146,83 @@ export const removeFavorite = async (movieId: number, userId: number) => {
   return response.data;
 };
 
+/* ---------- PLANS / PRICING ---------- */
 export const getPricingPlans = async (): Promise<PricingPlansResponse> => {
-  const response = await api.get(`/api/plans/pricing`);
+  const response = await api.get(`/plans/pricing`);
   return response.data;
 };
 
+/* ---------- MOVIES ---------- */
 export const getMovies = async (): Promise<Movie[]> => {
-  const response = await api.get(`/api/movies`);
-  return response.data;
-};
-
-export const getGenres = async (): Promise<Genre[]> => {
-  const response = await api.get(`/api/genres`);
-  return response.data;
+  const response = await api.get<MovieDTO[]>(`/movies`);
+  return response.data.map(mapMovieFromBE);
 };
 
 export const getMovieById = async (movieId: number): Promise<Movie> => {
-  const response = await api.get(`/api/movies/${movieId}`);
+  const response = await api.get<MovieDTO>(`/movies/${movieId}`);
+  return mapMovieFromBE(response.data);
+};
+
+export const searchMovies = async (
+  query: string,
+  page = 1,
+  limit = 10
+): Promise<PagedMovieResponse> => {
+  const res = await api.get<SearchMoviesDTO>(`/movies/search`, {
+    params: { query, page, limit },
+  });
+  return {
+    data: res.data.movies.map(mapMovieFromBE),
+    totalPages: Math.ceil(res.data.total / limit),
+    currentPage: res.data.page,
+    totalItems: res.data.total,
+  };
+};
+
+export const getGenres = async (): Promise<Genre[]> => {
+  const response = await api.get(`/genres`);
   return response.data;
 };
 
+// ✅ Lấy danh sách phim theo thể loại
+export const fetchMoviesByGenre = async (
+  genreId: number,
+  page = 1,
+  limit = 10
+): Promise<PagedMovieResponse> => {
+  const res = await api.get(`/movies/by-genre/${genreId}`, {
+    params: { page, limit },
+  });
+
+  return {
+    data: res.data.movies.map(mapMovieFromBE),
+    totalPages: Math.ceil(res.data.total / limit),
+    currentPage: res.data.page,
+    totalItems: res.data.total,
+  };
+};
+
+// Lấy genres theo movieId
+export const fetchGenresByMovie = async (movieId: number) => {
+  const res = await api.get(`/movies/${movieId}/genres`);
+  return res.data; // [{ genreid, name }, ...]
+};
+
+/* ---------- PLAYBACK / STREAM ---------- */
 export const getPlaybackLink = async (movieId: string | number): Promise<PlaybackLinkDTO> => {
-  const res = await api.get(`/api/movies/${movieId}/play`);
+  const res = await api.get(`/movies/${movieId}/play`);
   return res.data;
 };
 
-export const getWatchHistory = async (): Promise<WatchHistory[]> => {
-  const response = await api.get(`/api/history/my`);
-  return response.data;
-};
-
-export const ratingMovie = async (data: Rating): Promise<Rating> => {
-  const response = await api.post(`/api/ratings`, data);
-  return response.data;
-};
-
-export const updateRating = async (ratingId: number, data: Rating): Promise<Rating> => {
-  const response = await api.put(`/api/ratings/${ratingId}`, data);
-  return response.data;
-};
-
-export const deleteRating = async (ratingId: number) => {
-  const response = await api.delete(`/api/ratings/${ratingId}`);
-  return response.data;
-};
-
-export const getRatingsByMovieId = async (movieId: number): Promise<Rating[]> => {
-  const response = await api.get(`/api/ratings/${movieId}`);
-  return response.data;
-};
-
 export const fetchVideoStream = async (movieId: number): Promise<Blob> => {
-  const streamUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"}/api/movies/${movieId}/stream`;
+  const streamUrl = `${
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
+  }/movies/${movieId}/stream`;
   const authState = useAuthStore.getState();
-  
+
   const response = await fetch(streamUrl, {
-    headers: { 
-      Authorization: `Bearer ${authState.accessToken}` 
+    headers: {
+      Authorization: `Bearer ${authState.accessToken}`,
     },
   });
 
@@ -214,6 +231,60 @@ export const fetchVideoStream = async (movieId: number): Promise<Blob> => {
   }
 
   return response.blob();
+};
+
+/* ---------- RATINGS ---------- */
+export const ratingMovie = async (data: Rating): Promise<Rating> => {
+  const response = await api.post(`/ratings`, data);
+  return response.data;
+};
+
+export const updateRating = async (ratingId: number, data: Rating): Promise<Rating> => {
+  const response = await api.put(`/ratings/${ratingId}`, data);
+  return response.data;
+};
+
+export const deleteRating = async (ratingId: number) => {
+  const response = await api.delete(`/ratings/${ratingId}`);
+  return response.data;
+};
+
+export const getRatingsByMovieId = async (movieId: number): Promise<Rating[]> => {
+  const response = await api.get(`/ratings/${movieId}`);
+  return response.data;
+};
+
+/* ---------- WATCH HISTORY ---------- */
+export const getWatchHistory = async (): Promise<WatchHistory[]> => {
+  const response = await api.get(`/history/my`);
+  return response.data;
+};
+
+/* ---------- AVATAR UPLOAD ---------- */
+export const uploadAvatar = async (file: File): Promise<UploadAvatarResponse> => {
+  try {
+    const formData = new FormData();
+    formData.append("avatar", file);
+
+    const uploadApi = axios.create({
+      baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api",
+    });
+
+    const authState = useAuthStore.getState();
+    if (authState.accessToken) {
+      uploadApi.defaults.headers.Authorization = `Bearer ${authState.accessToken}`;
+    }
+
+    const response = await uploadApi.put("/auth/upload-avatar", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+
+    return response.data;
+  } catch (error) {
+    throw new Error(error instanceof Error ? error.message : "Upload avatar failed");
+  }
 };
 
 export { api };

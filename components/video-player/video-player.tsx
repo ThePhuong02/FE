@@ -138,17 +138,23 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ movieId, onClose, className =
           ref={iframeRef}
           src={playback.url}
           className="h-full w-full rounded-xl"
-          allow="autoplay; fullscreen; encrypted-media"
+          allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
           allowFullScreen
           title={`Movie ${movieId} Player`}
-          sandbox="allow-same-origin allow-scripts allow-presentation allow-top-navigation-by-user-activation"
         />
       ) : (
-        <video ref={videoRef} controls className="h-full w-full rounded-xl object-cover" preload="metadata" playsInline>
+        <video
+          ref={videoRef}
+          controls
+          className="h-full w-full rounded-xl object-cover"
+          preload="metadata"
+          playsInline
+        >
           <source type="video/mp4" />
           Browser does not support HTML5 video.
         </video>
-      )}
+      )}  
+
 
       {onClose && (
         <button
