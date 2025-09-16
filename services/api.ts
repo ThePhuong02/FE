@@ -179,34 +179,38 @@ export const searchMovies = async (
   };
 };
 
+/* ---------- GENRES ---------- */
 export const getGenres = async (): Promise<Genre[]> => {
   const response = await api.get(`/genres`);
   return response.data;
 };
 
-// ✅ Lấy danh sách phim theo thể loại
-export const fetchMoviesByGenre = async (
-  genreId: number,
-  page = 1,
-  limit = 10
-): Promise<PagedMovieResponse> => {
-  const res = await api.get(`/movies/by-genre/${genreId}`, {
-    params: { page, limit },
-  });
-
-  return {
-    data: res.data.movies.map(mapMovieFromBE),
-    totalPages: Math.ceil(res.data.total / limit),
-    currentPage: res.data.page,
-    totalItems: res.data.total,
-  };
+export const getGenreById = async (id: number): Promise<Genre> => {
+  const response = await api.get(`/genres/${id}`);
+  return response.data;
 };
 
-// Lấy genres theo movieId
-export const fetchGenresByMovie = async (movieId: number) => {
+export const addGenre = async (name: string): Promise<Genre> => {
+  const response = await api.post(`/genres`, { name });
+  return response.data;
+};
+
+export const updateGenre = async (id: number, name: string): Promise<Genre> => {
+  const response = await api.put(`/genres/${id}`, { name });
+  return response.data;
+};
+
+export const deleteGenre = async (id: number): Promise<{ message: string }> => {
+  const response = await api.delete(`/genres/${id}`);
+  return response.data;
+};
+
+/* ✅ Lấy genres theo movieId */
+export const fetchGenresByMovie = async (movieId: number): Promise<Genre[]> => {
   const res = await api.get(`/movies/${movieId}/genres`);
-  return res.data; // [{ genreid, name }, ...]
+  return res.data;
 };
+
 
 /* ---------- PLAYBACK / STREAM ---------- */
 export const getPlaybackLink = async (movieId: string | number): Promise<PlaybackLinkDTO> => {
